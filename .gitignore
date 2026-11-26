@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.env.*
+.env.example
+pocketbase/pocketbase
+pocketbase/pocketbase.exe
+pocketbase/pb_data
+seed-assets
+coverage
+.DS_Store
+*.tsbuildinfo
+.vite
+*.log

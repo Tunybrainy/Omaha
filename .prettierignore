@@ -1,0 +1,8 @@
+dist
+node_modules
+pocketbase
+seed-assets
+public
+pb_migrations
+pb_hooks
+package-lock.json
