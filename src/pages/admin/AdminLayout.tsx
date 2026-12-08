@@ -31,12 +31,12 @@ const links = [
 ];
 
 export default function AdminLayout() {
-  const user = useAuthStore((state) => state.user);
-  const setUser = useAuthStore((state) => state.setUser);
+  const user = useAuthStore((state) => state.adminUser);
+  const setUser = useAuthStore((state) => state.setAdminUser);
   const navigate = useNavigate();
 
   const signOut = () => {
-    authService.logout();
+    authService.logout('admin');
     setUser(null);
     navigate('/login');
   };

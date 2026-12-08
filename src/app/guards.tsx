@@ -16,7 +16,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 export function RequireAdmin({ children }: { children: ReactNode }) {
-  const user = useAuthStore((state) => state.user);
+  const user = useAuthStore((state) => state.adminUser);
   const ready = useAuthStore((state) => state.ready);
 
   if (!ready) return <PageLoader label="Checking your session" />;

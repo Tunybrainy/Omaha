@@ -1,4 +1,5 @@
 import { isAxiosError } from 'axios';
+import { ClientResponseError } from 'pocketbase';
 
 export interface ApiErrorShape {
   code: string;
@@ -25,6 +26,32 @@ const FRIENDLY_FALLBACK = 'Something went wrong. Please try again.';
 
 export function normalizeApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
+
+  // PocketBase SDK errors (auth, realtime) are not axios errors. A status of 0
+  // means the request never reached the server - surface that clearly instead
+  // of the SDK's default "Something went wrong."
+  if (error instanceof ClientResponseError) {
+    const fields: Record<string, string> = {};
+    const responseData = (error.response?.data ?? {}) as Record<string, { message?: string } | undefined>;
+    for (const [key, value] of Object.entries(responseData)) {
+      if (value?.message) fields[key] = value.message;
+    }
+
+    const serverMessage = error.response?.message || error.message;
+    const message =
+      error.status === 0
+        ? 'We cannot reach the store server. Make sure PocketBase is running, then try again.'
+        : error.status === 400 && serverMessage === 'Failed to authenticate.'
+          ? 'Email or password is incorrect. Check the address and password, then try again.'
+          : serverMessage || FRIENDLY_FALLBACK;
+
+    return new ApiError({
+      message,
+      code: error.response?.code ? String(error.response.code) : error.status === 0 ? 'network_error' : 'request_failed',
+      status: error.status || undefined,
+      fields: Object.keys(fields).length ? fields : undefined,
+    });
+  }
 
   if (isAxiosError(error)) {
     const status = error.response?.status;

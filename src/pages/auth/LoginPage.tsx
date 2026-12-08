@@ -7,7 +7,6 @@ import { usePageMeta } from '@/hooks/usePageMeta';
 import { authService } from '@/services/authService';
 import { loginSchema } from '@/lib/validations';
 import { errorMessage } from '@/lib/errors';
-import { useAuthStore } from '@/stores/auth';
 import { Input } from '@/components/ui/Field';
 import { Button } from '@/components/ui/Button';
 
@@ -17,7 +16,6 @@ export default function LoginPage() {
   usePageMeta({ title: 'Sign in' });
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const setUser = useAuthStore((state) => state.setUser);
   const [formError, setFormError] = useState('');
 
   const {
@@ -30,7 +28,8 @@ export default function LoginPage() {
     setFormError('');
     try {
       const user = await authService.login(values.email, values.password);
-      setUser(user);
+      // authService stores the session in the customer or admin slot; the
+      // matching store subscription updates the UI.
       const redirect = params.get('redirect');
       navigate(redirect || (user.role === 'admin' ? '/admin' : '/account'), { replace: true });
     } catch (error) {

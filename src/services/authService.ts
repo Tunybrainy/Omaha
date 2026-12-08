@@ -1,4 +1,5 @@
-import { pb } from '@/lib/pocketbase';
+import type { RecordModel } from 'pocketbase';
+import { adminPb, authClient, pb } from '@/lib/pocketbase';
 import type { AdminUser } from '@/types/models';
 
 export interface RegisterInput {
@@ -8,26 +9,38 @@ export interface RegisterInput {
   password: string;
 }
 
+/**
+ * Sign in without disturbing the other session: the account's role decides
+ * which slot (customer or admin) keeps the token, so a customer tab and an
+ * admin tab can both stay authenticated.
+ */
+async function authenticate(email: string, password: string): Promise<AdminUser> {
+  const auth = await authClient.collection('users').authWithPassword(email, password);
+  const record = auth.record as unknown as AdminUser;
+  const store = record.role === 'admin' ? adminPb.authStore : pb.authStore;
+  store.save(auth.token, record as unknown as RecordModel);
+  authClient.authStore.clear();
+  return record;
+}
+
 export const authService = {
   async login(email: string, password: string): Promise<AdminUser> {
-    const auth = await pb.collection('users').authWithPassword(email, password);
-    return auth.record as unknown as AdminUser;
+    return authenticate(email, password);
   },
 
   async register(input: RegisterInput): Promise<AdminUser> {
-    await pb.collection('users').create({
+    await authClient.collection('users').create({
       email: input.email,
       password: input.password,
       passwordConfirm: input.password,
       name: input.name,
       phone: input.phone,
     });
-    const auth = await pb.collection('users').authWithPassword(input.email, input.password);
-    return auth.record as unknown as AdminUser;
+    return authenticate(input.email, input.password);
   },
 
-  logout(): void {
-    pb.authStore.clear();
+  logout(scope: 'customer' | 'admin' = 'customer'): void {
+    (scope === 'admin' ? adminPb.authStore : pb.authStore).clear();
   },
 
   async updateProfile(userId: string, input: { name?: string; phone?: string; avatar?: File }): Promise<AdminUser> {

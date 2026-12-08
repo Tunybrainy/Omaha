@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { env } from './env';
 import { normalizeApiError } from './errors';
-import { pb } from './pocketbase';
+import { adminPb, isAdminLocation, pb } from './pocketbase';
 
 export const http = axios.create({
   baseURL: `${env.pocketBaseUrl}/api`,
@@ -9,8 +9,12 @@ export const http = axios.create({
   headers: { Accept: 'application/json' },
 });
 
+function activeAuthStore() {
+  return isAdminLocation() ? adminPb.authStore : pb.authStore;
+}
+
 http.interceptors.request.use((config) => {
-  const token = pb.authStore.token;
+  const token = activeAuthStore().token;
   if (token) {
     config.headers.Authorization = token;
   }
@@ -21,8 +25,9 @@ http.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
     const normalized = normalizeApiError(error);
-    if (normalized.status === 401 && pb.authStore.isValid) {
-      pb.authStore.clear();
+    const store = activeAuthStore();
+    if (normalized.status === 401 && store.isValid) {
+      store.clear();
     }
     return Promise.reject(normalized);
   },
