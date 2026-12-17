@@ -1,0 +1,1 @@
+function e(e){if(!e)return`—`;let t=new Date(e.replace(` `,`T`));return Number.isNaN(t.getTime())?`—`:new Intl.DateTimeFormat(`en-NG`,{day:`numeric`,month:`short`,year:`numeric`}).format(t)}export{e as t};
