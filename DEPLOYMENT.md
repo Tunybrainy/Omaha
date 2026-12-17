@@ -145,8 +145,8 @@ Notes:
 3. Attach your custom domain (for example `www.yourdomain.com`) to the Pages
    project under **Custom domains**. Also make sure `APP_ORIGIN` on the backend
    is exactly this URL (scheme + host, no trailing slash).
-4. The repository already includes `public/_redirects` with `/* /index.html 200`,
-   so client-side routes such as `/admin` and `/reset-password` work on refresh.
+4. SPA fallback for client-side routes such as `/admin` and `/reset-password` is
+   handled by `wrangler.jsonc` (`assets.not_found_handling: single-page-application`).
 
 Frontend environment variables are baked in at build time. Only one is needed:
 
