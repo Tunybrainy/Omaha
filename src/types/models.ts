@@ -6,7 +6,7 @@ export interface BaseRecord {
   collectionName?: string;
 }
 
-export type PaymentProvider = 'paystack' | 'manual';
+export type PaymentProvider = 'monnify' | 'paystack' | 'manual';
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
 export type OrderStatus =
   | 'pending'
@@ -193,7 +193,7 @@ export interface StoreSettings extends BaseRecord {
   free_shipping_threshold: number;
   tax_rate: number;
   low_stock_threshold: number;
-  paystack_enabled: boolean;
+  monnify_enabled: boolean;
   support_email: string;
   updated_by: string;
 }

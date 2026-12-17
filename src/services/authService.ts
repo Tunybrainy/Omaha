@@ -14,18 +14,27 @@ export interface RegisterInput {
  * which slot (customer or admin) keeps the token, so a customer tab and an
  * admin tab can both stay authenticated.
  */
-async function authenticate(email: string, password: string): Promise<AdminUser> {
-  const auth = await authClient.collection('users').authWithPassword(email, password);
-  const record = auth.record as unknown as AdminUser;
+function persistAuth(auth: { token: string; record: unknown }): AdminUser {
+  const record = auth.record as AdminUser;
   const store = record.role === 'admin' ? adminPb.authStore : pb.authStore;
   store.save(auth.token, record as unknown as RecordModel);
   authClient.authStore.clear();
   return record;
 }
 
+async function authenticate(email: string, password: string): Promise<AdminUser> {
+  const auth = await authClient.collection('users').authWithPassword(email, password);
+  return persistAuth(auth);
+}
+
 export const authService = {
   async login(email: string, password: string): Promise<AdminUser> {
     return authenticate(email, password);
+  },
+
+  async loginWithGoogle(): Promise<AdminUser> {
+    const auth = await authClient.collection('users').authWithOAuth2({ provider: 'google' });
+    return persistAuth(auth);
   },
 
   async register(input: RegisterInput): Promise<AdminUser> {

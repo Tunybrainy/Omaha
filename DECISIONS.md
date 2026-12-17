@@ -40,14 +40,19 @@ are grouped by area.
 
 ## Payments
 
-- **Paystack redirect + server verification.** The browser only ever sees the authorization URL. Paid
-  status is set exclusively by `/api/omaha/payments/verify` after a server-to-server Paystack call that
-  matches reference, amount and currency.
-- **Mock mode is explicit and guarded.** `PAYSTACK_MOCK_MODE=1` with no secret key produces a local
+- **Monnify hosted checkout + server verification.** The browser only ever sees Monnify's
+  `checkoutUrl`. Paid status is set exclusively by `/api/omaha/payments/verify` after a
+  server-to-server Monnify query that checks payment status, reference, amount (naira, converted from
+  kobo) and currency. Pending payments leave the order pending instead of cancelling it.
+- **Mock mode is explicit and guarded.** `MONNIFY_MOCK_MODE=1` with no Monnify keys produces a local
   callback that still goes through the verification endpoint. Without the flag, checkout returns an
   order with a payment error instead of faking success.
-- **Refunds are recorded and stock-restoring.** With a real secret the server calls Paystack's refund
-  endpoint; in mock/manual mode the refund is recorded with verification metadata.
+- **Refunds are recorded and stock-restoring.** With real keys the server calls Monnify's refund
+  endpoint using the stored transaction reference; in mock/manual mode the refund is recorded with
+  verification metadata. Monnify must enable refund API access for the account.
+- **Email is environment-driven.** PocketBase SMTP settings and the app URL are synced from environment
+  variables on startup (Brevo SMTP on the free tier). Auth email templates link to the storefront's
+  `/reset-password` and `/verify-email` routes.
 
 ## Security
 

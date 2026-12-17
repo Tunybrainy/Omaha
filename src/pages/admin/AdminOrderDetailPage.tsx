@@ -115,7 +115,7 @@ function OrderEditor({ order }: { order: Order }) {
             </select>
             <p className="mt-2 text-[10px] text-muted">
               Cancelling an order restores reserved stock. Payment status is managed only by verified
-              Paystack transactions or refunds.
+              Monnify transactions or refunds.
             </p>
           </div>
           <div>

@@ -1,0 +1,18 @@
+[Unit]
+Description=OMAHA PocketBase API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/omaha
+EnvironmentFile=/opt/omaha/omaha.env
+ExecStart=/opt/omaha/pocketbase serve --http=127.0.0.1:8090 --dir=/opt/omaha/pb_data --hooksDir=/opt/omaha/pb_hooks --migrationsDir=/opt/omaha/pb_migrations
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

@@ -2,8 +2,9 @@
  * Starts PocketBase with the project's data, hooks and migrations.
  * Works on Windows, macOS and Linux (npm scripts are not cross-platform).
  *
- *   npm run pb        real payments (needs PAYSTACK_SECRET_KEY in the environment)
- *   npm run pb:mock   explicit local test mode, no secret key required
+ *   npm run pb        real payments (needs MONNIFY_API_KEY, MONNIFY_SECRET_KEY,
+ *                     MONNIFY_CONTRACT_CODE in the environment)
+ *   npm run pb:mock   explicit local test mode, no Monnify keys required
  */
 import { existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -25,8 +26,10 @@ if (!existsSync(binary)) {
 const mockMode = process.argv.includes('--mock');
 const env = { ...process.env };
 if (mockMode) {
-  env.PAYSTACK_MOCK_MODE = '1';
-  delete env.PAYSTACK_SECRET_KEY;
+  env.MONNIFY_MOCK_MODE = '1';
+  delete env.MONNIFY_API_KEY;
+  delete env.MONNIFY_SECRET_KEY;
+  delete env.MONNIFY_CONTRACT_CODE;
 }
 
 const child = spawn(

@@ -94,7 +94,7 @@ export const POLICIES: PolicyContent[] = [
         heading: 'What we collect',
         body: [
           'Contact details you give us (name, email, phone), delivery addresses, and order history.',
-          'Payment information is handled by Paystack. We never see or store your full card details.',
+          'Payment information is handled by Monnify. We never see or store your full card details.',
         ],
       },
       {
@@ -173,7 +173,7 @@ export const POLICIES: PolicyContent[] = [
       {
         heading: 'Can I pay on delivery?',
         body: [
-          'Currently we accept card payments through Paystack at checkout. If you would prefer a bank transfer, contact us before ordering.',
+          'We accept card, bank transfer and USSD payments through Monnify at checkout.',
         ],
       },
       {

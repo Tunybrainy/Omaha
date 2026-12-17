@@ -698,7 +698,7 @@ async function main() {
         tax: 0,
         total,
         coupon_code: '',
-        payment_provider: 'paystack',
+        payment_provider: 'monnify',
         payment_reference: `SEED-${seed.number}`,
         payment_status: seed.payment,
         status: seed.status,
@@ -734,7 +734,7 @@ async function main() {
         method: 'POST',
         body: {
           order: order.id,
-          provider: 'paystack',
+          provider: 'monnify',
           reference: `SEED-${seed.number}`,
           amount: total,
           status: 'paid',

@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 /**
  * Omaha server hooks: order creation, server-side pricing/stock reservation,
- * Paystack initialization/verification, admin operations and guard rails.
+ * Monnify initialization/verification, admin operations and guard rails.
  * Loaded by PocketBase from pb_hooks/main.pb.js.
  */
 
@@ -10,9 +10,48 @@
  * handler requires the shared commerce module itself (documented JSVM caveat).
  */
 
+/**
+ * Apply deployment environment settings on every start. Only values present in
+ * the environment are applied, so local Dashboard edits still work when the
+ * variables are unset.
+ */
+onBootstrap((e) => {
+  e.next();
+  const appOrigin = ($os.getenv('APP_ORIGIN') || '').replace(/\/+$/, '');
+  const smtpHost = $os.getenv('SMTP_HOST') || '';
+  if (!appOrigin && !smtpHost) return;
+  try {
+    const settings = e.app.settings();
+    if (appOrigin) settings.meta.appURL = appOrigin;
+    const senderEmail = $os.getenv('SMTP_SENDER_EMAIL');
+    if (senderEmail) settings.meta.senderAddress = senderEmail;
+    const senderName = $os.getenv('SMTP_SENDER_NAME');
+    if (senderName) settings.meta.senderName = senderName;
+    if (smtpHost) {
+      const port = Number($os.getenv('SMTP_PORT') || 587);
+      settings.smtp.enabled = true;
+      settings.smtp.host = smtpHost;
+      settings.smtp.port = port;
+      settings.smtp.username = $os.getenv('SMTP_USERNAME') || '';
+      settings.smtp.password = $os.getenv('SMTP_PASSWORD') || '';
+      settings.smtp.tls =
+        $os.getenv('SMTP_TLS') === '1' || $os.getenv('SMTP_TLS') === 'true' || port === 465;
+    }
+    e.app.save(settings);
+  } catch (err) {
+    console.log('Could not apply environment settings: ' + (err && err.message ? err.message : err));
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Guard rails
 // ---------------------------------------------------------------------------
+
+onRecordCreate((e) => {
+  // OAuth2 sign-ups bypass create requests; give them the customer role.
+  if (!e.record.get('role')) e.record.set('role', 'customer');
+  e.next();
+}, 'users');
 
 onRecordCreateRequest((e) => {
   // Customers may never self-assign a role or verification status.
@@ -126,7 +165,7 @@ routerAdd('POST', '/api/omaha/checkout', (e) => {
     order.set('tax', priced.tax);
     order.set('total', priced.total);
     order.set('coupon_code', priced.coupon ? String(priced.coupon.get('code')) : '');
-    order.set('payment_provider', 'paystack');
+    order.set('payment_provider', 'monnify');
     order.set('payment_reference', reference);
     order.set('payment_status', 'pending');
     order.set('status', 'pending');
@@ -186,7 +225,7 @@ routerAdd('POST', '/api/omaha/checkout', (e) => {
   let payment = null;
   let paymentError = '';
   try {
-    payment = omaha.initializePaystack(order);
+    payment = omaha.initializeMonnify(order);
   } catch (err) {
     // The order and stock reservation are already committed; return it so the
     // customer can retry payment from the confirmation page.
@@ -229,7 +268,7 @@ routerAdd('POST', '/api/omaha/payments/initialize', (e) => {
   if (order.get('status') === 'cancelled') {
     throw new BadRequestError('This order was cancelled. Please place a new order.');
   }
-  return e.json(200, omaha.initializePaystack(order));
+  return e.json(200, omaha.initializeMonnify(order));
 });
 
 routerAdd('POST', '/api/omaha/payments/verify', (e) => {
@@ -248,47 +287,34 @@ routerAdd('POST', '/api/omaha/payments/verify', (e) => {
   if (order.get('payment_status') === 'paid') {
     return e.json(200, { order: order, alreadyPaid: true, status: 'paid' });
   }
-  if (!omaha.MOCK_MODE && !omaha.SECRET_KEY) {
+  if (!omaha.MOCK_MODE && !omaha.PAYMENT_CONFIGURED) {
     throw new BadRequestError('Payments are not configured on this store.');
   }
 
   let verification = null;
   let success = false;
+  let pending = false;
 
-  if (omaha.MOCK_MODE && !omaha.SECRET_KEY) {
-    verification = { mode: 'mock', reference: reference, verified_at: new Date().toISOString() };
+  if (omaha.MOCK_MODE && !omaha.PAYMENT_CONFIGURED) {
+    verification = { mode: 'mock', provider: 'monnify', reference: reference, verified_at: new Date().toISOString() };
     success = true;
   } else {
-    const res = omaha.paystackRequest('GET', '/transaction/verify/' + encodeURIComponent(reference));
-    const data = res.body && res.body.data ? res.body.data : null;
-    verification = data
-      ? {
-          id: data.id,
-          status: data.status,
-          amount: data.amount,
-          currency: data.currency,
-          channel: data.channel,
-          gateway_response: data.gateway_response,
-          paid_at: data.paid_at,
-          reference: data.reference,
-        }
-      : { error: res.body ? res.body.message : 'verification_failed' };
+    const checked = omaha.verifyMonnify(order, reference);
+    verification = checked.verification;
+    success = checked.success;
+    pending = checked.pending;
+  }
 
-    success =
-      res.status >= 200 &&
-      res.status < 300 &&
-      !!res.body &&
-      res.body.status === true &&
-      data &&
-      data.status === 'success' &&
-      omaha.toInt(data.amount) === omaha.toInt(order.get('total')) &&
-      String(data.currency).toUpperCase() === 'NGN';
+  if (pending) {
+    throw new BadRequestError(
+      'Your payment is still pending with Monnify. Please wait a moment and check again.',
+    );
   }
 
   if (!success) {
     omaha.markOrderFailed(e.app, order, verification, reference);
     throw new BadRequestError(
-      'We could not confirm this payment. If you were charged, please contact us with your order number.',
+      'We could not confirm this payment with Monnify. If you were charged, please contact us with your order number.',
     );
   }
 
@@ -492,12 +518,8 @@ routerAdd('POST', '/api/omaha/admin/orders/{id}/refund', (e) => {
   const reference = String(order.get('payment_reference'));
   let verification = { mode: 'manual', refunded_at: new Date().toISOString() };
 
-  if (omaha.SECRET_KEY && !omaha.MOCK_MODE) {
-    const res = omaha.paystackRequest('POST', '/refund', { transaction: reference });
-    if (res.status < 200 || res.status >= 300 || !res.body || !res.body.status) {
-      throw new BadRequestError('The refund could not be processed. Please try again or refund from Paystack.');
-    }
-    verification = res.body.data || verification;
+  if (omaha.PAYMENT_CONFIGURED) {
+    verification = omaha.refundMonnify(e.app, order);
   }
 
   e.app.runInTransaction((txApp) => {

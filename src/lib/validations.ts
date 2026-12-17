@@ -166,7 +166,7 @@ export const settingsSchema = z.object({
   tax_rate: z.number().min(0).max(1),
   low_stock_threshold: z.number().int().min(0),
   support_email: z.string().trim().email('Enter a valid email').or(z.literal('')),
-  paystack_enabled: z.boolean(),
+  monnify_enabled: z.boolean(),
 });
 
 export const inventorySchema = z.object({

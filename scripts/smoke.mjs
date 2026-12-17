@@ -1,6 +1,6 @@
 /**
- * Server-side smoke test. Requires PocketBase running with PAYSTACK_MOCK_MODE=1
- * (and no PAYSTACK_SECRET_KEY) so the payment flow can complete locally.
+ * Server-side smoke test. Requires PocketBase running with MONNIFY_MOCK_MODE=1
+ * (and no Monnify keys) so the payment flow can complete locally.
  *
  * Usage: node scripts/smoke.mjs
  */
@@ -119,7 +119,9 @@ async function main() {
   const order = checkout.body.order;
   check('order total matches server quote', order.total === quote.body.pricing.total);
   check('order starts as pending', order.payment_status === 'pending');
+  check('order uses Monnify', order.payment_provider === 'monnify');
   check('payment initialized in mock mode', checkout.body.payment?.mock === true);
+  check('payment provider is Monnify', checkout.body.payment?.provider === 'monnify');
   check('checkout returns a reference', Boolean(checkout.body.payment?.reference));
 
   const stockAfter = variant

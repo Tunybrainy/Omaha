@@ -1,4 +1,5 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface FieldShellProps {
@@ -56,6 +57,42 @@ export function Input({ label, error, hint, wrapperClassName, className, id, req
         required={required}
         {...props}
       />
+    </FieldShell>
+  );
+}
+
+export function PasswordInput({ label, error, hint, wrapperClassName, className, id, required, ...props }: InputProps) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+  const [show, setShow] = useState(false);
+
+  return (
+    <FieldShell
+      label={label}
+      error={error}
+      hint={hint}
+      required={required}
+      htmlFor={inputId}
+      className={wrapperClassName}
+    >
+      <div className="relative">
+        <input
+          id={inputId}
+          type={show ? 'text' : 'password'}
+          className={cn('field pr-10', error && 'border-danger', className)}
+          aria-invalid={Boolean(error) || undefined}
+          required={required}
+          {...props}
+        />
+        <button
+          type="button"
+          onClick={() => setShow(!show)}
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink"
+          aria-label={show ? 'Hide password' : 'Show password'}
+        >
+          {show ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
     </FieldShell>
   );
 }

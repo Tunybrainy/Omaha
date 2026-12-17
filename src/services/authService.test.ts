@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authWithPassword = vi.fn();
+const authWithOAuth2 = vi.fn();
 const create = vi.fn();
 const clear = vi.fn();
 const saveCustomer = vi.fn();
@@ -11,14 +12,14 @@ const clearAuthClient = vi.fn();
 vi.mock('@/lib/pocketbase', () => ({
   pb: {
     authStore: { token: '', record: null, isValid: false, clear, save: saveCustomer },
-    collection: () => ({ authWithPassword, create }),
+    collection: () => ({ authWithPassword, authWithOAuth2, create }),
   },
   adminPb: {
     authStore: { token: '', record: null, isValid: false, clear: clearAdmin, save: saveAdmin },
   },
   authClient: {
     authStore: { clear: clearAuthClient },
-    collection: () => ({ authWithPassword, create }),
+    collection: () => ({ authWithPassword, authWithOAuth2, create }),
   },
 }));
 
@@ -27,6 +28,7 @@ const { authService } = await import('./authService');
 describe('authService', () => {
   beforeEach(() => {
     authWithPassword.mockReset();
+    authWithOAuth2.mockReset();
     create.mockReset();
     clear.mockReset();
     saveCustomer.mockReset();
@@ -55,6 +57,18 @@ describe('authService', () => {
     const user = await authService.login('admin@omaha.test', 'secret123');
     expect(saveAdmin).toHaveBeenCalledWith('admin-token', user);
     expect(saveCustomer).not.toHaveBeenCalled();
+  });
+
+  it('signs in with Google into the customer session', async () => {
+    authWithOAuth2.mockResolvedValue({
+      token: 'google-token',
+      record: { id: 'g1', email: 'google@example.com', role: 'customer' },
+    });
+    const user = await authService.loginWithGoogle();
+    expect(authWithOAuth2).toHaveBeenCalledWith({ provider: 'google' });
+    expect(user.id).toBe('g1');
+    expect(saveCustomer).toHaveBeenCalledWith('google-token', user);
+    expect(saveAdmin).not.toHaveBeenCalled();
   });
 
   it('registers then signs the customer in', async () => {

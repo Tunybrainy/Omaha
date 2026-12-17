@@ -92,7 +92,7 @@ export interface CheckoutQuote {
 }
 
 export interface CheckoutPayment {
-  provider: 'paystack';
+  provider: 'monnify';
   reference: string;
   authorizationUrl: string;
   accessCode: string;

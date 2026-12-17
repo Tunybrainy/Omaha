@@ -1,0 +1,6 @@
+# Replace api.example.com with your backend domain before copying to /etc/caddy/Caddyfile.
+# Caddy gets and renews the HTTPS certificate automatically (ports 80 and 443 must be open).
+api.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8090
+}

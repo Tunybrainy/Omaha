@@ -24,7 +24,7 @@ export default function AdminOrdersPage() {
       <AdminPageHeader
         eyebrow="Operations"
         title="Orders"
-        description="Search, filter and open orders to manage fulfilment. Payment status changes only through verified Paystack transactions."
+        description="Search, filter and open orders to manage fulfilment. Payment status changes only through verified Monnify transactions."
       />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">

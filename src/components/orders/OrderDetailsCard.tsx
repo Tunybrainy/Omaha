@@ -109,7 +109,11 @@ export function OrderDetailsCard({
         <div>
           <h3 className="eyebrow mb-3">Payment</h3>
           <p className="text-muted">
-            {order.payment_provider === 'paystack' ? 'Card via Paystack' : 'Manual'}
+            {order.payment_provider === 'monnify'
+              ? 'Card, transfer or USSD via Monnify'
+              : order.payment_provider === 'paystack'
+                ? 'Card via Paystack (legacy)'
+                : 'Manual'}
             {order.payment_reference ? (
               <>
                 <br />

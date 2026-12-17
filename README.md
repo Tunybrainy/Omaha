@@ -1,8 +1,8 @@
 # OMAHA — premium bag commerce
 
 A complete storefront and back office for a made-in-Lagos bag atelier. React + TypeScript + Vite on the
-front, PocketBase (SQLite, auth, file storage, server hooks) on the back, Paystack for card payments,
-Nigerian Naira (₦) throughout.
+front, PocketBase (SQLite, auth, file storage, server hooks) on the back, Monnify for card, bank
+transfer and USSD payments, Nigerian Naira (₦) throughout.
 
 Brand identity lives in [`src/config/brand.ts`](src/config/brand.ts) — name, logo wordmark, colours,
 fonts, contact details and currency. Operational settings (shipping fees, free-shipping threshold, tax,
@@ -43,17 +43,18 @@ PocketBase dashboard: http://127.0.0.1:8090/_/
 
 ### Local payment testing
 
-Real Paystack payments require a secret key. For local end-to-end checkout, run PocketBase in
-**mock mode** (explicitly enabled, no secret key needed) on any OS:
+Real Monnify payments need `MONNIFY_API_KEY`, `MONNIFY_SECRET_KEY` and `MONNIFY_CONTRACT_CODE` in the
+PocketBase environment (see `.env.server.example`). For local end-to-end checkout without keys, run
+PocketBase in **mock mode** on any OS:
 
 ```bash
 pnpm pb:mock
 ```
 
-Mock mode only affects the server: checkout initializes a Paystack-shaped response pointing at
-`/checkout/callback`, and the callback calls the same server-side verification endpoint used in
-production. The order is marked paid only after that verification confirms status, amount and currency.
-Never enable mock mode in production.
+Mock mode only affects the server: checkout returns a Monnify-shaped response pointing at
+`/checkout/callback?paymentReference=...`, and the callback calls the same server-side verification
+endpoint used in production. The order is marked paid only after verification confirms status, amount
+and currency. Never enable mock mode in production.
 
 ---
 
@@ -77,18 +78,22 @@ Frontend (public, bundled — never put secrets here):
 | Variable | Purpose |
 | --- | --- |
 | `VITE_POCKETBASE_URL` | PocketBase origin, default `http://127.0.0.1:8090` |
-| `VITE_PAYSTACK_PUBLIC_KEY` | Paystack **public** key (optional with redirect checkout) |
-| `VITE_PAYSTACK_CALLBACK_URL` | Optional callback override |
 
-Server (read only by PocketBase hooks, never bundled):
+Server (read only by PocketBase hooks, never bundled; template in `.env.server.example`):
 
 | Variable | Purpose |
 | --- | --- |
-| `PAYSTACK_SECRET_KEY` | Paystack secret; required for real payments |
-| `PAYSTACK_MOCK_MODE` | `1` enables the explicit local test workflow |
-| `PAYSTACK_CALLBACK_URL` | Server-side callback URL sent to Paystack |
-| `APP_ORIGIN` | Storefront origin used for mock redirects/CORS (default `http://127.0.0.1:5173`) |
+| `MONNIFY_API_KEY` | Monnify API key; required for real payments |
+| `MONNIFY_SECRET_KEY` | Monnify secret key; never exposed to the browser |
+| `MONNIFY_CONTRACT_CODE` | Monnify contract code; required for checkout initialization |
+| `MONNIFY_ENV` | `sandbox` (default) or `live` |
+| `MONNIFY_REDIRECT_URL` | Optional callback override; defaults to `APP_ORIGIN/checkout/callback` |
+| `MONNIFY_MOCK_MODE` | `1` enables the explicit local test workflow; never in production |
+| `APP_ORIGIN` | Storefront origin used for payment redirects and password-reset links |
 | `PB_PUBLIC_URL` | Public PocketBase origin used for file URLs |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_TLS` | SMTP mail server (Brevo free tier works: `smtp-relay.brevo.com`, port 587) |
+| `SMTP_SENDER_EMAIL`, `SMTP_SENDER_NAME` | From address and name for password-reset and verification emails |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth2 client credentials for "Sign in with Google" (redirect URI: `<PB_PUBLIC_URL>/api/oauth2-redirect`); can also be set in PocketBase dashboard under Users → Options → OAuth2 |
 
 ---
 
@@ -98,7 +103,7 @@ Server (read only by PocketBase hooks, never bundled):
 | --- | --- |
 | `pnpm dev` | Vite dev server on 127.0.0.1:5173 |
 | `pnpm pb` | PocketBase on 127.0.0.1:8090 with hooks + migrations |
-| `pnpm pb:mock` | Same, with explicit Paystack mock mode for local checkout |
+| `pnpm pb:mock` | Same, with explicit Monnify mock mode for local checkout |
 | `pnpm seed` | Idempotent demo data |
 | `pnpm typecheck` | `tsc -b` |
 | `pnpm lint` | ESLint (flat config) |
@@ -123,7 +128,7 @@ src/
   config/        brand identity, editorial copy, runtime theme
   types/         domain and API models
 pb_hooks/
-  lib/omaha.js   pricing, stock, coupons, Paystack, order helpers (require()d per handler)
+  lib/omaha.js   pricing, stock, coupons, Monnify, order helpers (require()d per handler)
   main.pb.js     custom routes and guard hooks
 pb_migrations/   reproducible schema, rules, indexes, settings seed, autodate fields
 scripts/         seed.mjs, smoke.mjs
@@ -171,7 +176,7 @@ records are written only by server hooks; collection create/update/delete rules 
 | `POST /api/omaha/quote` | public | server-side pricing, coupon, stock validation |
 | `POST /api/omaha/checkout` | public/optional auth | atomic order + reservation + payment init |
 | `POST /api/omaha/payments/initialize` | public + order details | retry payment for an unpaid order |
-| `POST /api/omaha/payments/verify` | public | Paystack verification, idempotent paid transition |
+| `POST /api/omaha/payments/verify` | public | Monnify verification, idempotent paid transition |
 | `GET /api/omaha/orders/lookup` | public + order number/email | guest order tracking |
 | `GET /api/omaha/admin/stats` | admin | dashboard aggregates |
 | `POST /api/omaha/admin/orders/{id}/status` | admin | controlled status transitions, stock restore on cancel |
@@ -189,10 +194,10 @@ duplicates and order snapshot integrity.
 - Customers can read/update only their own profile, addresses, wishlist and orders.
 - Order totals, stock and payment status are computed and written server-side.
 - Checkout runs in a transaction: price/stock validation, stock reservation, order + items + payment.
-- Payment success redirects are never trusted; the server calls Paystack verify and checks amount and
-  currency before marking an order paid.
+- Payment success redirects are never trusted; the server calls Monnify verify and checks status,
+  amount and currency before marking an order paid.
 - Admin routes verify the user's `role` on the server, not just the route guard.
-- Paystack secret and mock flag exist only in the server environment.
+- Monnify keys and the mock flag exist only in the server environment.
 
 ---
 
@@ -200,7 +205,7 @@ duplicates and order snapshot integrity.
 
 ```bash
 pnpm test       # Vitest: money, cart, validation, filtering, auth service
-pnpm smoke  # 24 API checks: pricing, overselling, stock, payment verify, admin auth, refunds
+pnpm smoke  # 26 API checks: pricing, overselling, stock, payment verify, admin auth, refunds
 ```
 
 `pnpm smoke` needs PocketBase running and seeded. It creates a test order, verifies payment, refunds
@@ -208,20 +213,25 @@ it (restoring stock) and deletes it, so it leaves the database as it found it.
 
 ---
 
-## Deployment notes
+## Deployment and CI/CD
 
-- Build with `pnpm build`; serve `dist/` from any static host, with SPA fallback to `index.html`.
-- Run PocketBase behind HTTPS; set `APP_ORIGIN`, `PB_PUBLIC_URL` and `PAYSTACK_CALLBACK_URL` to the
-  public origins, and configure SMTP in PocketBase settings for verification/reset emails.
-- Set `PAYSTACK_SECRET_KEY` and ensure `PAYSTACK_MOCK_MODE` is unset in production.
-- Back up `pocketbase/pb_data` (SQLite database and uploaded product images).
-- Product imagery is uploaded through the admin; the bundled images are editorial placeholders.
+See [`DEPLOYMENT.md`](DEPLOYMENT.md) for the full walkthrough:
+
+- Storefront: Cloudflare Pages via `.github/workflows/deploy.yml` (build with `VITE_POCKETBASE_URL`).
+- Backend: PocketBase + Caddy on an Oracle Cloud Ubuntu VM, deployed over SSH by the same workflow.
+- Email: Brevo free SMTP (300 emails/day) for password reset and verification; configure it in
+  `/opt/omaha/omaha.env` on the server. The reset link opens `/reset-password?token=...`.
+- Secrets: Monnify and Brevo values live only in the server environment file, never in the repo.
+- Back up `/opt/omaha/pb_data` (SQLite database and uploaded product images).
 
 ---
 
 ## Remaining work
 
-- Real Paystack transactions need a live/test secret key; the integration is implemented but was only
-  exercised in mock mode.
-- Transactional email (verification, password reset) requires SMTP configured in PocketBase.
+- Real Monnify transactions need sandbox/live keys; the HTTP integration was tested against a local
+  Monnify-compatible mock server, not the real Monnify sandbox.
+- Monnify API refunds must be enabled for your Monnify account before the admin refund button can refund
+  through Monnify.
+- Password-reset and verification emails need real Brevo SMTP credentials. The flow was tested with a
+  local SMTP capture server, not a real Brevo mailbox.
 - Guest wishlists prompt sign-in by design; wishlists are server-side per customer.

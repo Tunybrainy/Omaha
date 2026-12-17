@@ -1,0 +1,125 @@
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  check:
+    name: Quality checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit tests
+        run: pnpm test
+
+  frontend:
+    name: Deploy storefront to Cloudflare Pages
+    needs: check
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check required repository variables
+        env:
+          VITE_POCKETBASE_URL: ${{ vars.VITE_POCKETBASE_URL }}
+        run: |
+          if [ -z "$VITE_POCKETBASE_URL" ]; then
+            echo "Set repository variable VITE_POCKETBASE_URL (for example https://api.yourdomain.com)" >&2
+            exit 1
+          fi
+
+      - name: Build storefront
+        run: pnpm build
+        env:
+          VITE_POCKETBASE_URL: ${{ vars.VITE_POCKETBASE_URL }}
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'omaha' }} --branch=master
+
+  backend:
+    name: Deploy PocketBase to Oracle Cloud
+    needs: check
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Configure SSH
+        env:
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          ORACLE_KNOWN_HOSTS: ${{ secrets.ORACLE_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$ORACLE_SSH_KEY" > ~/.ssh/omaha_deploy
+          chmod 600 ~/.ssh/omaha_deploy
+          printf '%s\n' "$ORACLE_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Sync hooks and migrations, restart PocketBase
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_USER: ${{ secrets.ORACLE_USER }}
+          ORACLE_SSH_PORT: ${{ secrets.ORACLE_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          PORT="${ORACLE_SSH_PORT:-22}"
+          SSH="ssh -i ~/.ssh/omaha_deploy -p ${PORT} -o StrictHostKeyChecking=yes"
+          rsync -az --delete -e "$SSH" pb_hooks/ "${ORACLE_USER}@${ORACLE_HOST}:/opt/omaha/pb_hooks/"
+          rsync -az --delete -e "$SSH" pb_migrations/ "${ORACLE_USER}@${ORACLE_HOST}:/opt/omaha/pb_migrations/"
+          $SSH "${ORACLE_USER}@${ORACLE_HOST}" 'sudo systemctl restart omaha && for i in $(seq 1 15); do if curl -fsS http://127.0.0.1:8090/api/health; then exit 0; fi; sleep 2; done; sudo journalctl -u omaha -n 60 --no-pager; exit 1'

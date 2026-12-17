@@ -29,7 +29,7 @@ export default function AdminSettingsPage() {
       tax_rate: 0,
       low_stock_threshold: 4,
       support_email: '',
-      paystack_enabled: true,
+      monnify_enabled: true,
     },
   });
 
@@ -43,7 +43,7 @@ export default function AdminSettingsPage() {
       tax_rate: record.tax_rate,
       low_stock_threshold: record.low_stock_threshold,
       support_email: record.support_email || '',
-      paystack_enabled: record.paystack_enabled,
+      monnify_enabled: record.monnify_enabled,
     });
   }, [settings.data, form]);
 
@@ -57,7 +57,7 @@ export default function AdminSettingsPage() {
         tax_rate: values.tax_rate,
         low_stock_threshold: Math.round(values.low_stock_threshold),
         support_email: values.support_email,
-        paystack_enabled: values.paystack_enabled,
+        monnify_enabled: values.monnify_enabled,
       });
     },
     onSuccess: () => {
@@ -140,12 +140,13 @@ export default function AdminSettingsPage() {
 
           <Panel title="Payments">
             <label className="flex items-center gap-3 text-sm">
-              <input type="checkbox" className="size-3.5 accent-ink" {...form.register('paystack_enabled')} />
-              Enable card payments at checkout
+              <input type="checkbox" className="size-3.5 accent-ink" {...form.register('monnify_enabled')} />
+              Enable Monnify payments at checkout
             </label>
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              Paystack keys are configured server-side (PAYSTACK_SECRET_KEY in the PocketBase environment).
-              Disabling this hides card payment messaging; order creation still verifies prices and stock.
+              Monnify keys and the contract code are configured server-side (MONNIFY_API_KEY, MONNIFY_SECRET_KEY
+              and MONNIFY_CONTRACT_CODE in the PocketBase environment). Order creation still verifies prices
+              and stock.
             </p>
           </Panel>
 
@@ -168,9 +169,9 @@ export default function AdminSettingsPage() {
           <Panel title="Security">
             <ul className="space-y-2 text-sm text-muted">
               <li>· Order totals and stock are computed server-side in PocketBase hooks.</li>
-              <li>· Payments become “paid” only after server verification with Paystack.</li>
+              <li>· Payments become “paid” only after server verification with Monnify.</li>
               <li>· Admin access is enforced by collection rules and hook checks.</li>
-              <li>· The Paystack secret key never reaches the browser.</li>
+              <li>· The Monnify secret key never reaches the browser.</li>
             </ul>
           </Panel>
         </div>

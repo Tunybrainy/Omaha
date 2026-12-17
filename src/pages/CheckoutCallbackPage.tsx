@@ -10,7 +10,8 @@ export default function CheckoutCallbackPage() {
   usePageMeta({ title: 'Confirming payment' });
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const reference = params.get('reference') || params.get('trxref') || '';
+  const reference =
+    params.get('paymentReference') || params.get('reference') || params.get('trxref') || '';
   const [state, setState] = useState<'verifying' | 'failed'>(reference ? 'verifying' : 'failed');
   const [message, setMessage] = useState(
     reference ? '' : 'This page is missing its payment reference.',
@@ -55,7 +56,7 @@ export default function CheckoutCallbackPage() {
             </div>
             <h1 className="text-h1">Confirming your payment</h1>
             <p className="mt-4 text-sm leading-relaxed text-muted">
-              Please keep this page open while we verify the transaction with Paystack. This only takes a
+              Please keep this page open while we verify the transaction with Monnify. This only takes a
               moment.
             </p>
           </>

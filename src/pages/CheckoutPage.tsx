@@ -269,17 +269,11 @@ export default function CheckoutPage() {
               <div className="flex items-start gap-3">
                 <Lock className="mt-0.5 size-4 text-muted" strokeWidth={1.4} />
                 <div>
-                  <p className="text-sm">Card payment via Paystack</p>
+                  <p className="text-sm">Card, bank transfer or USSD via Monnify</p>
                   <p className="mt-1 text-xs leading-relaxed text-muted">
-                    You will be redirected to Paystack to complete payment. Your order is only marked as
-                    paid after we verify the transaction with Paystack on our server.
+                    You will be redirected to Monnify to complete payment. Your order is only marked as
+                    paid after we verify the transaction with Monnify on our server.
                   </p>
-                  {!import.meta.env.VITE_PAYSTACK_PUBLIC_KEY ? (
-                    <p className="mt-3 border-l-2 border-warning pl-3 text-xs text-warning">
-                      Paystack public key is not configured. In local development the server may be running
-                      in test mode.
-                    </p>
-                  ) : null}
                 </div>
               </div>
             </div>
